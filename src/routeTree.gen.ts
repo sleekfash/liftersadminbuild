@@ -26,7 +26,7 @@ import { Route as AuthenticatedPlaceholderRouteImport } from './routes/_authenti
 import { Route as AuthenticatedRegistersRouteImport } from './routes/_authenticated.registers'
 import { Route as AuthenticatedTreasuryRouteImport } from './routes/_authenticated.treasury'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
-import { Route as AuthenticatedHandoversHistoryRouteImport } from './routes/_authenticated.handovers.history'
+import { Route as AuthenticatedHandoversHistoryRouteImport } from './routes/_authenticated.handovers_.history'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -119,9 +119,9 @@ const Char91DotmcpChar93InvokeToolToolRoute =
   } as any)
 const AuthenticatedHandoversHistoryRoute =
   AuthenticatedHandoversHistoryRouteImport.update({
-    id: '/history',
-    path: '/history',
-    getParentRoute: () => AuthenticatedHandoversRoute,
+    id: '/handovers_/history',
+    path: '/handovers/history',
+    getParentRoute: () => AuthenticatedRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -133,7 +133,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/disbursements': typeof AuthenticatedDisbursementsRoute
-  '/handovers': typeof AuthenticatedHandoversRouteWithChildren
+  '/handovers': typeof AuthenticatedHandoversRoute
   '/imports': typeof AuthenticatedImportsRoute
   '/members': typeof AuthenticatedMembersRoute
   '/periods': typeof AuthenticatedPeriodsRoute
@@ -152,7 +152,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/disbursements': typeof AuthenticatedDisbursementsRoute
-  '/handovers': typeof AuthenticatedHandoversRouteWithChildren
+  '/handovers': typeof AuthenticatedHandoversRoute
   '/imports': typeof AuthenticatedImportsRoute
   '/members': typeof AuthenticatedMembersRoute
   '/periods': typeof AuthenticatedPeriodsRoute
@@ -173,7 +173,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/disbursements': typeof AuthenticatedDisbursementsRoute
-  '/_authenticated/handovers': typeof AuthenticatedHandoversRouteWithChildren
+  '/_authenticated/handovers': typeof AuthenticatedHandoversRoute
   '/_authenticated/imports': typeof AuthenticatedImportsRoute
   '/_authenticated/members': typeof AuthenticatedMembersRoute
   '/_authenticated/periods': typeof AuthenticatedPeriodsRoute
@@ -181,7 +181,7 @@ export interface FileRoutesById {
   '/_authenticated/registers': typeof AuthenticatedRegistersRoute
   '/_authenticated/treasury': typeof AuthenticatedTreasuryRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
-  '/_authenticated/handovers/history': typeof AuthenticatedHandoversHistoryRoute
+  '/_authenticated/handovers_/history': typeof AuthenticatedHandoversHistoryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -241,7 +241,7 @@ export interface FileRouteTypes {
     | '/_authenticated/registers'
     | '/_authenticated/treasury'
     | '/.mcp/invoke-tool/$tool'
-    | '/_authenticated/handovers/history'
+    | '/_authenticated/handovers_/history'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -375,54 +375,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/handovers/history': {
-      id: '/_authenticated/handovers/history'
-      path: '/history'
+    '/_authenticated/handovers_/history': {
+      id: '/_authenticated/handovers_/history'
+      path: '/handovers/history'
       fullPath: '/handovers/history'
       preLoaderRoute: typeof AuthenticatedHandoversHistoryRouteImport
-      parentRoute: typeof AuthenticatedHandoversRoute
+      parentRoute: typeof AuthenticatedRoute
     }
   }
 }
-
-interface AuthenticatedHandoversRouteChildren {
-  AuthenticatedHandoversHistoryRoute: typeof AuthenticatedHandoversHistoryRoute
-}
-
-const AuthenticatedHandoversRouteChildren: AuthenticatedHandoversRouteChildren =
-  {
-    AuthenticatedHandoversHistoryRoute: AuthenticatedHandoversHistoryRoute,
-  }
-
-const AuthenticatedHandoversRouteWithChildren =
-  AuthenticatedHandoversRoute._addFileChildren(
-    AuthenticatedHandoversRouteChildren,
-  )
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisbursementsRoute: typeof AuthenticatedDisbursementsRoute
-  AuthenticatedHandoversRoute: typeof AuthenticatedHandoversRouteWithChildren
+  AuthenticatedHandoversRoute: typeof AuthenticatedHandoversRoute
   AuthenticatedImportsRoute: typeof AuthenticatedImportsRoute
   AuthenticatedMembersRoute: typeof AuthenticatedMembersRoute
   AuthenticatedPeriodsRoute: typeof AuthenticatedPeriodsRoute
   AuthenticatedPlaceholderRoute: typeof AuthenticatedPlaceholderRoute
   AuthenticatedRegistersRoute: typeof AuthenticatedRegistersRoute
   AuthenticatedTreasuryRoute: typeof AuthenticatedTreasuryRoute
+  AuthenticatedHandoversHistoryRoute: typeof AuthenticatedHandoversHistoryRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisbursementsRoute: AuthenticatedDisbursementsRoute,
-  AuthenticatedHandoversRoute: AuthenticatedHandoversRouteWithChildren,
+  AuthenticatedHandoversRoute: AuthenticatedHandoversRoute,
   AuthenticatedImportsRoute: AuthenticatedImportsRoute,
   AuthenticatedMembersRoute: AuthenticatedMembersRoute,
   AuthenticatedPeriodsRoute: AuthenticatedPeriodsRoute,
   AuthenticatedPlaceholderRoute: AuthenticatedPlaceholderRoute,
   AuthenticatedRegistersRoute: AuthenticatedRegistersRoute,
   AuthenticatedTreasuryRoute: AuthenticatedTreasuryRoute,
+  AuthenticatedHandoversHistoryRoute: AuthenticatedHandoversHistoryRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
