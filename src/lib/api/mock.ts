@@ -1,7 +1,7 @@
 import { branchReviewError, validateBranchReview } from "../disbursement-workflow";
 import { canCountRegister, emptyCount, expectedVaultCash, lockRegisterError, resolveVarianceError, totalPhysicalCash, validateVarianceResolution } from "../register-workflow";
 import { acknowledgeError, approveError, disputeError, isAdminActor, isParty, openHandoverError, signNotesError, transferBlockError } from "../handover-workflow";
-import type { BranchReviewInput, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, DailyRegister, DashboardData, Disbursement, HandoverAuditEntry, HandoverSnapshot, ImportBatch, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User, VarianceCategory } from "./types";
+import type { BranchReviewInput, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, DailyRegister, DashboardData, Disbursement, HandoverAuditEntry, HandoverSnapshot, ImportBatch, InAppNotification, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User, VarianceCategory } from "./types";
 
 const branches: Branch[] = [
   { id: 3, name: "Head Office", code: "HQ", address: "Head Office" },
@@ -225,8 +225,13 @@ const handovers: BranchHandover[] = [
   { id: 3, branchId: 5, branchName: "Itori", branchCode: "ITR", outgoingUserId: 7, outgoingUserName: "Ngozi Ade", incomingUserId: 6, incomingUserName: "Emeka Obi", status: "COMPLETED", snapshot: buildSnapshot(5, new Date(Date.now() - 45 * 86400000).toISOString()), outgoingSignedAt: new Date(Date.now() - 46 * 86400000).toISOString(), incomingSignedAt: new Date(Date.now() - 45 * 86400000).toISOString(), approvedBy: 5, approvedByName: "Agency Administrator", approvedAt: new Date(Date.now() - 45 * 86400000).toISOString(), createdBy: 5, createdAt: new Date(Date.now() - 47 * 86400000).toISOString() },
 ];
 const handoverAudit: Array<HandoverAuditEntry & { handoverId: number }> = [];
+const handoverNotifications: InAppNotification[] = [];
 let nextAuditId = 100;
 const recordEvent = (handoverId: number, event: string, summary: string, actor?: User) => { handoverAudit.unshift({ id: nextAuditId++, handoverId, event, summary, actorId: actor?.id, actorName: actor?.name, at: new Date().toISOString() }); };
+const addHandoverNotice = (handover: BranchHandover, recipientId: number | null | undefined, eventKey: string, title: string, message: string) => {
+  if (recipientId == null || handoverNotifications.some((item) => item.handoverId === handover.id && item.eventKey === eventKey && item.id.startsWith(`${recipientId}:`))) return;
+  handoverNotifications.unshift({ id: `${recipientId}:${handover.id}:${eventKey}`, type: "BranchHandoverNotice", title, message, eventKey, handoverId: handover.id, branchId: handover.branchId, branchName: handover.branchName, actionUrl: "/handovers", createdAt: new Date().toISOString(), readAt: null });
+};
 recordEvent(1, "HANDOVER", "Handover claim opened for Lagos Central with a frozen portfolio snapshot.", users.find((candidate) => candidate.id === 3));
 recordEvent(2, "HANDOVER", "Handover claim opened for Ibadan North with a frozen portfolio snapshot.", users.find((candidate) => candidate.id === 1));
 recordEvent(2, "HANDOVER", "Outgoing officer signed the handover claims. Awaiting incoming acceptance.", users.find((candidate) => candidate.id === 7));
@@ -236,6 +241,8 @@ const cloneHandover = (item: BranchHandover): BranchHandover => ({ ...item, snap
 const visibleHandovers = (user: User) => user.branch ? handovers.filter((item) => item.branchId === user.branch?.id) : handovers;
 
 export const mockListHandovers = async (user: User, branchId?: number): Promise<BranchHandover[]> => { await delay(); return visibleHandovers(user).filter((item) => !branchId || item.branchId === branchId).map(cloneHandover); };
+export const mockListNotifications = async (user: User): Promise<InAppNotification[]> => { await delay(); return handoverNotifications.filter((item) => item.id.startsWith(`${user.id}:`)).map((item) => ({ ...item })); };
+export const mockMarkNotificationRead = async (user: User, notificationId: string): Promise<void> => { await delay(); const item = handoverNotifications.find((notice) => notice.id === notificationId && notice.id.startsWith(`${user.id}:`)); if (item) item.readAt = new Date().toISOString(); };
 export const mockGetHandover = async (user: User, id: number): Promise<BranchHandover> => {
   await delay();
   const item = handovers.find((candidate) => candidate.id === id);
@@ -256,6 +263,7 @@ export const mockOpenHandover = async (user: User, input: OpenHandoverInput): Pr
   const item: BranchHandover = { id: nextHandoverId(), branchId: branch.id, branchName: branch.name, branchCode: branch.code, outgoingUserId: outgoingId, outgoingUserName: outgoingId != null ? users.find((candidate) => candidate.id === outgoingId)?.name ?? null : null, incomingUserId: incomingUser.id, incomingUserName: incomingUser.name, status: "DRAFT", snapshot: buildSnapshot(branch.id), createdBy: user.id, createdAt: new Date().toISOString() };
   handovers.unshift(item);
   recordEvent(item.id, "HANDOVER", `Handover claim opened for ${branch.name} with a frozen portfolio snapshot.`, user);
+  if (outgoingId !== user.id) addHandoverNotice(item, outgoingId, "claim_opened", "Handover claim opened", "A manager handover claim is ready for your outgoing sign-off.");
   return cloneHandover(item);
 };
 export const mockSignOutgoingHandover = async (user: User, handoverId: number, notes?: string): Promise<BranchHandover> => {
@@ -269,6 +277,7 @@ export const mockSignOutgoingHandover = async (user: User, handoverId: number, n
   item.outgoingNotes = notes?.trim() || null;
   item.status = "PENDING_INCOMING";
   recordEvent(item.id, "HANDOVER", "Outgoing officer signed the handover claims. Awaiting incoming acceptance.", user);
+  addHandoverNotice(item, item.incomingUserId, "claim_submitted", "Handover claims submitted", "The outgoing manager submitted branch claims for your review.");
   return cloneHandover(item);
 };
 export const mockAcknowledgeHandover = async (user: User, handoverId: number, notes?: string): Promise<BranchHandover> => {
@@ -281,6 +290,8 @@ export const mockAcknowledgeHandover = async (user: User, handoverId: number, no
   item.incomingNotes = notes?.trim() || null;
   item.status = "PENDING_APPROVAL";
   recordEvent(item.id, "HANDOVER", "Incoming officer accepted the handover claims. Awaiting administrator approval.", user);
+  addHandoverNotice(item, item.outgoingUserId, "incoming_accepted", "Handover accepted", "The incoming manager accepted the branch claims.");
+  users.filter((candidate) => candidate.roles.some((role) => role === "SUPER_ADMIN" || role === "SUB_ADMIN")).forEach((candidate) => addHandoverNotice(item, candidate.id, "incoming_accepted", "Handover awaiting approval", "The incoming manager accepted the claims. Administrator approval is required."));
   return cloneHandover(item);
 };
 export const mockDisputeHandover = async (user: User, handoverId: number, reason: string): Promise<BranchHandover> => {
@@ -292,6 +303,8 @@ export const mockDisputeHandover = async (user: User, handoverId: number, reason
   item.status = "DISPUTED";
   item.disputeReason = reason.trim();
   recordEvent(item.id, "HANDOVER", `Handover disputed: ${reason.trim()}`, user);
+  [item.outgoingUserId, item.incomingUserId].filter((id) => id !== user.id).forEach((id) => addHandoverNotice(item, id, "disputed", "Handover disputed", "A handover participant disputed the branch claims."));
+  users.filter((candidate) => candidate.roles.some((role) => role === "SUPER_ADMIN" || role === "SUB_ADMIN")).forEach((candidate) => addHandoverNotice(item, candidate.id, "disputed", "Handover disputed", "A branch handover was disputed and needs administrative attention."));
   return cloneHandover(item);
 };
 export const mockApproveHandover = async (user: User, handoverId: number): Promise<BranchHandover> => {
@@ -305,6 +318,7 @@ export const mockApproveHandover = async (user: User, handoverId: number): Promi
   item.approvedByName = user.name;
   item.approvedAt = new Date().toISOString();
   recordEvent(item.id, "HANDOVER", "Handover approved and completed. The incoming officer may now be posted.", user);
+  [item.outgoingUserId, item.incomingUserId].forEach((id) => addHandoverNotice(item, id, "approved", "Handover approved", "The administrator approved the handover. The manager posting may now be completed."));
   return cloneHandover(item);
 };
 export const mockPostBranchManager = async (user: User, input: PostBranchManagerInput): Promise<BranchManagerAssignment> => {
