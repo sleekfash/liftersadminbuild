@@ -1,12 +1,14 @@
 <?php
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\V1\{HealthController,AuthController,MemberController,MemberLifecycleController,DisbursementController,DisbursementWorkflowController,ApprovalController,TreasuryPostingController,TreasuryTransactionController,MonthlyPeriodController,PeriodWorkflowController,ReconciliationRunController,ReconciliationItemController,ImportBatchController,ImportSheetSnapshotController,ImportRowController,AuditLogController,UserController,BranchController,BranchManagerController,BranchHandoverController,RoleController};
+use App\Http\Controllers\Api\V1\{HealthController,AuthController,MemberController,MemberLifecycleController,DisbursementController,DisbursementWorkflowController,ApprovalController,TreasuryPostingController,TreasuryTransactionController,MonthlyPeriodController,PeriodWorkflowController,ReconciliationRunController,ReconciliationItemController,ImportBatchController,ImportSheetSnapshotController,ImportRowController,AuditLogController,UserController,BranchController,BranchManagerController,BranchHandoverController,RoleController,NotificationController};
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
     Route::post('/login', [AuthController::class, 'login']);
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
+        Route::get('/notifications/mine', [NotificationController::class, 'index']);
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::apiResource('users', UserController::class)->only(['index','store','update']);
         Route::apiResource('branches', BranchController::class)->only(['index','show','store','update']);

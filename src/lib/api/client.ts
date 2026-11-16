@@ -1,8 +1,8 @@
 import { acknowledgeError, approveError, disputeError, openHandoverError, signNotesError, transferBlockError } from "../handover-workflow";
-import { mockAcknowledgeHandover, mockApproveHandover, mockDisputeHandover, mockGetHandover, mockListHandovers, mockListManagerCandidates, mockOpenHandover, mockPostBranchManager, mockSignOutgoingHandover, mockGetDailyRegister, mockGetDisbursement, mockLockRegister, mockResolveVariance, mockReviewDisbursement, mockAdminData, mockCreateBranch, mockCreateDisbursement, mockCreateImport, mockCreatePeriod, mockCreateUser, mockDashboard, mockGetDailyRegisters as mockListDailyRegisters, mockListDisbursements, mockListImports, mockListMembers, mockListPeriods, mockListTreasury, mockLogin, mockSaveRegisterCount, mockSubmitDisbursement, mockTransitionDisbursement } from "./mock";
+import { mockAcknowledgeHandover, mockApproveHandover, mockDisputeHandover, mockGetHandover, mockListHandovers, mockListManagerCandidates, mockOpenHandover, mockPostBranchManager, mockSignOutgoingHandover, mockListNotifications, mockMarkNotificationRead, mockGetDailyRegister, mockGetDisbursement, mockLockRegister, mockResolveVariance, mockReviewDisbursement, mockAdminData, mockCreateBranch, mockCreateDisbursement, mockCreateImport, mockCreatePeriod, mockCreateUser, mockDashboard, mockGetDailyRegisters as mockListDailyRegisters, mockListDisbursements, mockListImports, mockListMembers, mockListPeriods, mockListTreasury, mockLogin, mockSaveRegisterCount, mockSubmitDisbursement, mockTransitionDisbursement } from "./mock";
 import { branchReviewError, validateBranchReview, transitions } from "../disbursement-workflow";
 import { canResolveVariance, lockRegisterError, resolveVarianceError, validateVarianceResolution } from "../register-workflow";
-import type { BranchReviewInput, ReviewStamp, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, DailyRegister, DashboardData, Disbursement, DisbursementAction, HandoverAuditEntry, HandoverSnapshot, ImportBatch, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User } from "./types";
+import type { BranchReviewInput, ReviewStamp, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, DailyRegister, DashboardData, Disbursement, DisbursementAction, HandoverAuditEntry, HandoverSnapshot, ImportBatch, InAppNotification, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User } from "./types";
 
 const TOKEN_KEY = "lifters-touch-token";
 const USER_KEY = "lifters-touch-user";
@@ -141,14 +141,30 @@ const fetchHandover = async (user: User, handover: Pick<BranchHandover, "id" | "
 
 export async function listHandovers(user: User, branchId?: number): Promise<BranchHandover[]> {
   if (isMock) return mockListHandovers(user, branchId);
-  const branches = await listBranches();
-  const allowedBranches = user.branch ? branches.filter((branch) => branch.id === user.branch?.id) : branches;
-  const selectedBranches = branchId === undefined ? allowedBranches : allowedBranches.filter((branch) => branch.id === branchId);
-  const handoverLists = await Promise.all(selectedBranches.map(async (branch) => {
-    const items = unwrapList(await request<unknown>("GET", handoverPath(branch.id), undefined, { per_page: 100 }));
-    return items.map((item) => mapHandover(item, branch));
+  const items = unwrapList(await request<unknown>("GET", "/handovers/mine", undefined, { per_page: 100 }));
+  return items.map((item) => mapHandover(item)).filter((item) => branchId === undefined || item.branchId === branchId);
+}
+
+export async function listNotifications(user: User): Promise<InAppNotification[]> {
+  if (isMock) return mockListNotifications(user);
+  return unwrapList(await request<unknown>("GET", "/notifications/mine", undefined, { per_page: 50 })).map((item) => ({
+    id: String(item.id ?? ""),
+    type: String(item.type ?? ""),
+    title: String(item.title ?? "Update"),
+    message: String(item.message ?? ""),
+    eventKey: String(item.event_key ?? ""),
+    handoverId: Number(item.handover_id ?? 0) || undefined,
+    branchId: Number(item.branch_id ?? 0) || undefined,
+    branchName: String(item.branch_name ?? "") || undefined,
+    actionUrl: String(item.action_url ?? "") || undefined,
+    createdAt: String(item.created_at ?? ""),
+    readAt: item.read_at ? String(item.read_at) : null,
   }));
-  return handoverLists.flat();
+}
+
+export async function markNotificationRead(user: User, notificationId: string): Promise<void> {
+  if (isMock) return mockMarkNotificationRead(user, notificationId);
+  await request<unknown>("POST", `/notifications/${encodeURIComponent(notificationId)}/read`, {});
 }
 
 export async function listManagerCandidates(): Promise<User[]> {

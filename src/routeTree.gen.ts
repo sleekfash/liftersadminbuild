@@ -26,6 +26,7 @@ import { Route as AuthenticatedPlaceholderRouteImport } from './routes/_authenti
 import { Route as AuthenticatedRegistersRouteImport } from './routes/_authenticated.registers'
 import { Route as AuthenticatedTreasuryRouteImport } from './routes/_authenticated.treasury'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as AuthenticatedHandoversHistoryRouteImport } from './routes/_authenticated.handovers_.history'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -116,6 +117,12 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedHandoversHistoryRoute =
+  AuthenticatedHandoversHistoryRouteImport.update({
+    id: '/handovers_/history',
+    path: '/handovers/history',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/registers': typeof AuthenticatedRegistersRoute
   '/treasury': typeof AuthenticatedTreasuryRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/handovers/history': typeof AuthenticatedHandoversHistoryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -152,6 +160,7 @@ export interface FileRoutesByTo {
   '/registers': typeof AuthenticatedRegistersRoute
   '/treasury': typeof AuthenticatedTreasuryRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/handovers/history': typeof AuthenticatedHandoversHistoryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,6 +181,7 @@ export interface FileRoutesById {
   '/_authenticated/registers': typeof AuthenticatedRegistersRoute
   '/_authenticated/treasury': typeof AuthenticatedTreasuryRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/_authenticated/handovers_/history': typeof AuthenticatedHandoversHistoryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -192,6 +202,7 @@ export interface FileRouteTypes {
     | '/registers'
     | '/treasury'
     | '/.mcp/invoke-tool/$tool'
+    | '/handovers/history'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/registers'
     | '/treasury'
     | '/.mcp/invoke-tool/$tool'
+    | '/handovers/history'
   id:
     | '__root__'
     | '/'
@@ -229,6 +241,7 @@ export interface FileRouteTypes {
     | '/_authenticated/registers'
     | '/_authenticated/treasury'
     | '/.mcp/invoke-tool/$tool'
+    | '/_authenticated/handovers_/history'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -362,6 +375,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/handovers_/history': {
+      id: '/_authenticated/handovers_/history'
+      path: '/handovers/history'
+      fullPath: '/handovers/history'
+      preLoaderRoute: typeof AuthenticatedHandoversHistoryRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -376,6 +396,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedPlaceholderRoute: typeof AuthenticatedPlaceholderRoute
   AuthenticatedRegistersRoute: typeof AuthenticatedRegistersRoute
   AuthenticatedTreasuryRoute: typeof AuthenticatedTreasuryRoute
+  AuthenticatedHandoversHistoryRoute: typeof AuthenticatedHandoversHistoryRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -389,6 +410,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedPlaceholderRoute: AuthenticatedPlaceholderRoute,
   AuthenticatedRegistersRoute: AuthenticatedRegistersRoute,
   AuthenticatedTreasuryRoute: AuthenticatedTreasuryRoute,
+  AuthenticatedHandoversHistoryRoute: AuthenticatedHandoversHistoryRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

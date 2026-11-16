@@ -28,6 +28,9 @@ class BranchHandoverResource extends JsonResource
             'approved_at' => $this->approved_at,
             'created_by' => $this->created_by,
             'created_at' => $this->created_at,
+            'outgoing_signed_at' => $this->outgoing_signed_at?->toIso8601String(),
+            'incoming_signed_at' => $this->incoming_signed_at?->toIso8601String(),
+            'approved_at' => $this->approved_at?->toIso8601String(),
             'audit_trail' => $this->whenLoaded('auditLogs', fn () => $this->auditLogs->map(fn ($entry) => [
                 'id' => $entry->id,
                 'event' => $entry->event_type,

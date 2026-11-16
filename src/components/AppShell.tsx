@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftRight, BarChart3, Calculator, ClipboardList, FileSpreadsheet, Landmark, LayoutDashboard, LogOut, Menu, ReceiptText, Settings2, UsersRound, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./ui/button";
+import { NotificationCenter } from "@/components/NotificationCenter";
 import { useAuth } from "@/lib/auth";
 import { roleLabel } from "@/lib/api/mock";
 import type { RoleCode } from "@/lib/api/types";
@@ -47,7 +48,7 @@ export function AppShell() {
         </div>
       </aside>
       {mobileOpen && <button aria-label="Close menu" className="fixed inset-0 z-30 bg-foreground/20 lg:hidden" onClick={() => setMobileOpen(false)} />}
-      <main className="min-h-screen lg:pl-72"><header className="flex h-20 items-center justify-between border-b border-border bg-background px-5 sm:px-8"><Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu /></Button><div className="hidden text-sm text-muted-foreground sm:block">{user.branch ? `${user.branch.name} · ${user.branch.code}` : "All branches"}</div><div className="ml-auto flex items-center gap-3"><span className="hidden text-right sm:block"><span className="block text-sm font-semibold">{user.name}</span><span className="block text-xs text-muted-foreground">{user.email}</span></span><span className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{initials}</span></div></header><div className="px-5 py-8 sm:px-8 lg:px-10"><Outlet /></div></main>
+      <main className="min-h-screen lg:pl-72"><header className="flex h-20 items-center justify-between border-b border-border bg-background px-5 sm:px-8"><Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu /></Button><div className="hidden text-sm text-muted-foreground sm:block">{user.branch ? `${user.branch.name} · ${user.branch.code}` : "All branches"}</div><div className="ml-auto flex items-center gap-3"><NotificationCenter /><span className="hidden text-right sm:block"><span className="block text-sm font-semibold">{user.name}</span><span className="block text-xs text-muted-foreground">{user.email}</span></span><span className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{initials}</span></div></header><div className="px-5 py-8 sm:px-8 lg:px-10"><Outlet /></div></main>
     </div>
   );
 }

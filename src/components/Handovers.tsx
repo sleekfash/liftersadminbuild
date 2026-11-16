@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, FileSignature, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, FileSignature, History, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -43,7 +44,7 @@ export function HandoversPage() {
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-8">
-      <PageHeader eyebrow="Succession control" heading="Manager handovers" description="A posting moves the officer only. Branch records stay with the branch; the incoming manager inherits the portfolio through a signed handover claim that the incoming officer must accept before the transfer completes." action={canOpen ? <Button variant={showForm ? "secondary" : "default"} onClick={() => { setShowForm((value) => !value); setError(""); }}><Plus />{showForm ? "Close form" : "New handover claim"}</Button> : undefined} />
+      <PageHeader eyebrow="Succession control" heading="Manager handovers" description="A posting moves the officer only. Branch records stay with the branch; the incoming manager inherits the portfolio through a signed handover claim that the incoming officer must accept before the transfer completes." action={<div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/handovers/history"><History />History</Link></Button>{canOpen && <Button variant={showForm ? "secondary" : "default"} onClick={() => { setShowForm((value) => !value); setError(""); }}><Plus />{showForm ? "Close form" : "New handover claim"}</Button>}</div>} />
       {notice && <p role="status" className="border border-primary/25 bg-primary/5 px-4 py-3 text-sm text-primary">{notice}</p>}
       {error && <p role="alert" className="border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</p>}
 
