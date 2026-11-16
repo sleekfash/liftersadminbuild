@@ -29,7 +29,7 @@ export function HandoverHistoryPage() {
   const branchId = branchFilter ? Number(branchFilter) : undefined;
   const { data: branches } = useSuspenseQuery({ queryKey: ["branches"], queryFn: listBranches });
   const { data: handovers } = useSuspenseQuery({ queryKey: ["handovers", currentUser.id, branchId ?? null], queryFn: () => listHandovers(currentUser, branchId) });
-  const history = useMemo(() => [...handovers].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [handovers]);
+  const history = useMemo(() => [...handovers].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")), [handovers]);
 
   return <div className="mx-auto max-w-[1200px] space-y-7">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Branch records</p><h1 className="mt-2 font-serif text-4xl font-semibold">Handover history</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Transfer decisions and audit timelines remain attached to each branch.</p></div><Button variant="outline" asChild><Link to="/handovers"><ArrowLeft />Back to handovers</Link></Button></div>
