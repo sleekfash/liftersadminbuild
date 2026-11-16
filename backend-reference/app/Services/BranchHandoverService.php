@@ -201,7 +201,9 @@ class BranchHandoverService
 
                     foreach ([1, 3] as $day) {
                         if ($elapsedDays < $day) continue;
-                        $sent += $this->notifyUsers($handover, $decisionOwnerIds, "reminder_day_{$day}", 'Handover decision reminder', "A branch handover has awaited your decision for {$day} day(s). Please review it.");
+                        $eventKey = "reminder_day_{$day}";
+                        $sent += $this->notifyUsers($handover, $decisionOwnerIds, $eventKey, 'Handover decision reminder', "A branch handover has awaited your decision for {$day} day(s). Please review it.");
+                        $this->auditReminderOnce($handover, $eventKey, "Handover decision reminder sent after {$day} day(s) without a decision.");
                     }
 
                     if ($elapsedDays >= 5) {
@@ -217,9 +219,11 @@ class BranchHandoverService
 
     private function auditReminderOnce(BranchHandover $handover, string $eventKey, string $summary): void
     {
+        $auditMarkerUserId = (int) ($handover->outgoing_user_id ?? $handover->incoming_user_id ?? 0);
+        if ($auditMarkerUserId <= 0) return;
         $inserted = DB::table('handover_notification_deliveries')->insertOrIgnore([
             'branch_handover_id' => $handover->id,
-            'user_id' => 0,
+            'user_id' => $auditMarkerUserId,
             'event_key' => "audit_{$eventKey}",
             'created_at' => now(),
             'updated_at' => now(),
@@ -247,19 +251,21 @@ class BranchHandoverService
         $branchName = $handover->branch?->name ?? 'Branch';
         foreach (array_unique(array_map('intval', $userIds)) as $userId) {
             if ($userId <= 0) continue;
-            $inserted = DB::table('handover_notification_deliveries')->insertOrIgnore([
-                'branch_handover_id' => $handover->id,
-                'user_id' => $userId,
-                'event_key' => $eventKey,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            if ($inserted !== 1) continue;
-
             $recipient = User::query()->find($userId);
             if (!$recipient || !$recipient->is_active) continue;
-            $recipient->notify(new BranchHandoverNotice($eventKey, $title, $message, (int) $handover->id, (int) $handover->branch_id, $branchName, '/handovers'));
-            $sent++;
+            DB::transaction(function () use ($handover, $userId, $eventKey, $title, $message, $branchName, $recipient, &$sent) {
+                $inserted = DB::table('handover_notification_deliveries')->insertOrIgnore([
+                    'branch_handover_id' => $handover->id,
+                    'user_id' => $userId,
+                    'event_key' => $eventKey,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                if ($inserted !== 1) return;
+
+                $recipient->notify(new BranchHandoverNotice($eventKey, $title, $message, (int) $handover->id, (int) $handover->branch_id, $branchName, '/handovers'));
+                $sent++;
+            });
         }
 
         return $sent;
