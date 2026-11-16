@@ -90,6 +90,7 @@ class BranchHandoverService
             }
             $handover->forceFill(['incoming_signed_at' => now(), 'incoming_notes' => $notes, 'status' => HandoverStatus::PENDING_APPROVAL->value])->save();
             $this->auditService->record($actor, AuditEventType::HANDOVER, 'Incoming officer acknowledged handover', $handover, ['from_status' => HandoverStatus::PENDING_INCOMING->value, 'to_status' => HandoverStatus::PENDING_APPROVAL->value]);
+            $this->notifyUsers($handover, $this->partyIds($handover, (int) $actor->id), 'incoming_accepted', 'Handover accepted', 'The incoming manager accepted the branch claims. Administrator approval is now required.');
             $this->notifyAdministrators($handover, 'incoming_accepted', 'Handover awaiting approval', 'The incoming manager accepted the branch claims. Administrator approval is required.');
             return $handover->fresh(['branch', 'outgoing', 'incoming', 'approver', 'auditLogs.actor']);
         });
