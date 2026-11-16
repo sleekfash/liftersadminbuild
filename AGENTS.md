@@ -4,3 +4,4 @@
 - Keep branch review rules in the shared frontend workflow module and enforce equivalent rules inside locked Laravel transactions; presentation controls are not authorization.
 - Load review details through the authenticated disbursement show endpoint and map persisted lifecycle histories into the drawer; never infer completed approvals from stage alone.
 - Keep manager handover authorization, lifecycle transitions, assignment changes, and audit writes enforced together in Laravel transactions; branch-owned records remain attached to their branch.
+- Persist handover notices through Laravel's user-scoped database notification channel and deduplicate scheduled reminders by handover, milestone, and recipient so retries cannot resend them.

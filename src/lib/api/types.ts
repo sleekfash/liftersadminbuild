@@ -183,6 +183,20 @@ export interface HandoverAuditEntry {
   at: string;
 }
 
+export interface InAppNotification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  eventKey: string;
+  handoverId?: number;
+  branchId?: number;
+  branchName?: string;
+  actionUrl?: string;
+  createdAt: string;
+  readAt?: string | null;
+}
+
 export interface BranchHandover {
   id: number;
   branchId: number;
