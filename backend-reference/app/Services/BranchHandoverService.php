@@ -12,6 +12,7 @@ use App\Models\Member;
 use App\Models\MonthlyPeriod;
 use App\Models\ReconciliationItem;
 use App\Models\User;
+use App\Notifications\BranchHandoverNotice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -54,6 +55,10 @@ class BranchHandoverService
                 'branch_id' => $branch->id,
             ]);
 
+            if ($outgoingId !== (int) $actor->id) {
+                $this->notifyUsers($handover, [$outgoingId], 'claim_opened', 'Handover claim opened', 'A manager handover claim is ready for your outgoing sign-off.');
+            }
+
             return $handover->fresh(['branch', 'outgoing', 'incoming', 'approver', 'auditLogs.actor']);
         });
     }
@@ -69,6 +74,7 @@ class BranchHandoverService
             }
             $handover->forceFill(['outgoing_signed_at' => now(), 'outgoing_notes' => $notes, 'status' => HandoverStatus::PENDING_INCOMING->value])->save();
             $this->auditService->record($actor, AuditEventType::HANDOVER, 'Outgoing officer signed handover', $handover, ['from_status' => HandoverStatus::DRAFT->value, 'to_status' => HandoverStatus::PENDING_INCOMING->value]);
+            $this->notifyUsers($handover, [(int) $handover->incoming_user_id], 'claim_submitted', 'Handover claims submitted', 'The outgoing manager submitted the branch claims for your review.');
             return $handover->fresh(['branch', 'outgoing', 'incoming', 'approver', 'auditLogs.actor']);
         });
     }
@@ -84,6 +90,7 @@ class BranchHandoverService
             }
             $handover->forceFill(['incoming_signed_at' => now(), 'incoming_notes' => $notes, 'status' => HandoverStatus::PENDING_APPROVAL->value])->save();
             $this->auditService->record($actor, AuditEventType::HANDOVER, 'Incoming officer acknowledged handover', $handover, ['from_status' => HandoverStatus::PENDING_INCOMING->value, 'to_status' => HandoverStatus::PENDING_APPROVAL->value]);
+            $this->notifyAdministrators($handover, 'incoming_accepted', 'Handover awaiting approval', 'The incoming manager accepted the branch claims. Administrator approval is required.');
             return $handover->fresh(['branch', 'outgoing', 'incoming', 'approver', 'auditLogs.actor']);
         });
     }
@@ -100,6 +107,8 @@ class BranchHandoverService
             $from = $handover->status;
             $handover->forceFill(['status' => HandoverStatus::DISPUTED->value, 'dispute_reason' => $reason])->save();
             $this->auditService->record($actor, AuditEventType::HANDOVER, 'Branch handover disputed', $handover, ['reason' => $reason, 'from_status' => $from, 'to_status' => HandoverStatus::DISPUTED->value]);
+            $this->notifyUsers($handover, $this->partyIds($handover, (int) $actor->id), 'disputed', 'Handover disputed', 'A handover participant disputed the branch claims. Review the recorded reason.');
+            $this->notifyAdministrators($handover, 'disputed', 'Handover disputed', 'A branch handover was disputed and requires administrative attention.');
             return $handover->fresh(['branch', 'outgoing', 'incoming', 'approver', 'auditLogs.actor']);
         });
     }
@@ -115,6 +124,7 @@ class BranchHandoverService
             }
             $handover->forceFill(['status' => HandoverStatus::COMPLETED->value, 'approved_by' => $actor->id, 'approved_at' => now()])->save();
             $this->auditService->record($actor, AuditEventType::HANDOVER, 'Branch handover approved and completed', $handover, ['from_status' => HandoverStatus::PENDING_APPROVAL->value, 'to_status' => HandoverStatus::COMPLETED->value]);
+            $this->notifyUsers($handover, $this->partyIds($handover), 'approved', 'Handover approved', 'The administrator approved the handover. The manager posting may now be completed.');
             return $handover->fresh(['branch', 'outgoing', 'incoming', 'approver', 'auditLogs.actor']);
         });
     }
@@ -165,6 +175,94 @@ class BranchHandoverService
             'latest_closed_period' => MonthlyPeriod::query()->whereNotNull('closed_at')
                 ->latest('closed_at')->value('id'),
         ];
+    }
+
+    /** Send each due milestone once, even when a scheduled run is retried or delayed. */
+    public function sendDueReminders(): int
+    {
+        $now = now();
+        $sent = 0;
+        BranchHandover::query()
+            ->with(['branch', 'outgoing', 'incoming'])
+            ->where(function ($query) use ($now) {
+                $query->where(function ($pendingIncoming) use ($now) {
+                    $pendingIncoming->where('status', HandoverStatus::PENDING_INCOMING->value)->where('outgoing_signed_at', '<=', $now->copy()->subDay());
+                })->orWhere(function ($pendingApproval) use ($now) {
+                    $pendingApproval->where('status', HandoverStatus::PENDING_APPROVAL->value)->where('incoming_signed_at', '<=', $now->copy()->subDay());
+                });
+            })->orderBy('id')->chunkById(100, function ($handovers) use ($now, &$sent) {
+                foreach ($handovers as $handover) {
+                    $decisionAt = $handover->status === HandoverStatus::PENDING_INCOMING->value ? $handover->outgoing_signed_at : $handover->incoming_signed_at;
+                    if (!$decisionAt) continue;
+                    $elapsedDays = $decisionAt->diffInDays($now);
+                    $decisionOwnerIds = $handover->status === HandoverStatus::PENDING_INCOMING->value
+                        ? [(int) $handover->incoming_user_id]
+                        : User::query()->where('is_active', true)->whereHas('roles', fn ($query) => $query->whereIn('code', [RoleCode::SUPER_ADMIN->value, RoleCode::SUB_ADMIN->value]))->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+                    foreach ([1, 3] as $day) {
+                        if ($elapsedDays < $day) continue;
+                        $sent += $this->notifyUsers($handover, $decisionOwnerIds, "reminder_day_{$day}", 'Handover decision reminder', "A branch handover has awaited your decision for {$day} day(s). Please review it.");
+                    }
+
+                    if ($elapsedDays >= 5) {
+                        $adminIds = User::query()->where('is_active', true)->whereHas('roles', fn ($query) => $query->whereIn('code', [RoleCode::SUPER_ADMIN->value, RoleCode::SUB_ADMIN->value]))->pluck('id')->map(fn ($id) => (int) $id)->all();
+                        $sent += $this->notifyUsers($handover, array_values(array_unique([...$decisionOwnerIds, ...$adminIds])), 'reminder_day_5_escalation', 'Handover escalated', 'This handover has awaited a decision for five days and has been escalated to administrators.');
+                        $this->auditReminderOnce($handover, 'reminder_day_5_escalation', 'Handover escalated after five days without a decision.');
+                    }
+                }
+            });
+
+        return $sent;
+    }
+
+    private function auditReminderOnce(BranchHandover $handover, string $eventKey, string $summary): void
+    {
+        $inserted = DB::table('handover_notification_deliveries')->insertOrIgnore([
+            'branch_handover_id' => $handover->id,
+            'user_id' => 0,
+            'event_key' => "audit_{$eventKey}",
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        if ($inserted === 1) {
+            $this->auditService->record(null, AuditEventType::HANDOVER, $summary, $handover, ['event_key' => $eventKey]);
+        }
+    }
+
+    private function notifyAdministrators(BranchHandover $handover, string $eventKey, string $title, string $message): int
+    {
+        $ids = User::query()->where('is_active', true)->whereHas('roles', fn ($query) => $query->whereIn('code', [RoleCode::SUPER_ADMIN->value, RoleCode::SUB_ADMIN->value]))->pluck('id')->map(fn ($id) => (int) $id)->all();
+        return $this->notifyUsers($handover, $ids, $eventKey, $title, $message);
+    }
+
+    private function partyIds(BranchHandover $handover, ?int $except = null): array
+    {
+        return array_values(array_filter([(int) $handover->outgoing_user_id, (int) $handover->incoming_user_id], fn ($id) => $id > 0 && $id !== $except));
+    }
+
+    /** Persist the deduplication marker and the user-scoped in-app notice atomically. */
+    private function notifyUsers(BranchHandover $handover, array $userIds, string $eventKey, string $title, string $message): int
+    {
+        $sent = 0;
+        $branchName = $handover->branch?->name ?? 'Branch';
+        foreach (array_unique(array_map('intval', $userIds)) as $userId) {
+            if ($userId <= 0) continue;
+            $inserted = DB::table('handover_notification_deliveries')->insertOrIgnore([
+                'branch_handover_id' => $handover->id,
+                'user_id' => $userId,
+                'event_key' => $eventKey,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            if ($inserted !== 1) continue;
+
+            $recipient = User::query()->find($userId);
+            if (!$recipient || !$recipient->is_active) continue;
+            $recipient->notify(new BranchHandoverNotice($eventKey, $title, $message, (int) $handover->id, (int) $handover->branch_id, $branchName, '/handovers'));
+            $sent++;
+        }
+
+        return $sent;
     }
 
     private function assertStatus(BranchHandover $handover, array $allowed): void
