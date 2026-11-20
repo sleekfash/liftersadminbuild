@@ -1,3 +1,4 @@
+- [ ] Build Officer Daily Collection Journal for savings, loan repayments, adjustments, and monitoring cash; verify entries before feeding eligible returns into the Daily Register.
 - [x] Prepare secure production setup for the first HQ branch and `admin@lifterscenter.com`.
 - [ ] Provision the live administrator and verify sign-in — blocked on a live Laravel API URL and running the setup on the authorized deployment host.
 - [x] Add Branch Manager review drawer, matching Laravel/mock decisions and validation tests; sample approval/rejection and anti-self-review verified.
