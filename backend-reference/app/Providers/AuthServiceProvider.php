@@ -1,7 +1,7 @@
 <?php
 namespace App\Providers;
-use App\Models\{AuditLog,Branch,BranchHandover,BranchManagerAssignment,DisbursementRequest,ImportBatch,ImportRow,ImportSheetSnapshot,Member,MonthlyPeriod,ReconciliationItem,ReconciliationRun,TreasuryTransaction,User};
-use App\Policies\{AuditLogPolicy,BranchHandoverPolicy,BranchManagerAssignmentPolicy,BranchPolicy,DisbursementRequestPolicy,ImportPolicy,MemberPolicy,MonthlyPeriodPolicy,ReconciliationPolicy,TreasuryTransactionPolicy,UserPolicy};
+use App\Models\{AuditLog,Branch,BranchHandover,BranchManagerAssignment,CollectionJournalEntry,DailyRegister,DisbursementRequest,ImportBatch,ImportRow,ImportSheetSnapshot,Member,MonthlyPeriod,ReconciliationItem,ReconciliationRun,TreasuryTransaction,User};
+use App\Policies\{AuditLogPolicy,BranchHandoverPolicy,BranchManagerAssignmentPolicy,BranchPolicy,CollectionJournalPolicy,DailyRegisterPolicy,DisbursementRequestPolicy,ImportPolicy,MemberPolicy,MonthlyPeriodPolicy,ReconciliationPolicy,TreasuryTransactionPolicy,UserPolicy};
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 class AuthServiceProvider extends ServiceProvider
 {
@@ -10,6 +10,8 @@ class AuthServiceProvider extends ServiceProvider
         Branch::class=>BranchPolicy::class,
         BranchManagerAssignment::class=>BranchManagerAssignmentPolicy::class,
         BranchHandover::class=>BranchHandoverPolicy::class,
+        CollectionJournalEntry::class=>CollectionJournalPolicy::class,
+        DailyRegister::class=>DailyRegisterPolicy::class,
         Member::class=>MemberPolicy::class,
         DisbursementRequest::class=>DisbursementRequestPolicy::class,
         TreasuryTransaction::class=>TreasuryTransactionPolicy::class,

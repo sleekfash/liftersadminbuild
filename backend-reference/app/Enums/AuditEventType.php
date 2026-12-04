@@ -16,4 +16,5 @@ enum AuditEventType: string
     case BLOCKED_ACTION = 'BLOCKED_ACTION';
     case ASSIGNMENT = 'ASSIGNMENT';
     case HANDOVER = 'HANDOVER';
+    case COLLECTION_JOURNAL = 'COLLECTION_JOURNAL';
 }

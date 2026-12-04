@@ -1,6 +1,6 @@
 <?php
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\V1\{HealthController,AuthController,MemberController,MemberLifecycleController,DisbursementController,DisbursementWorkflowController,ApprovalController,TreasuryPostingController,TreasuryTransactionController,MonthlyPeriodController,PeriodWorkflowController,ReconciliationRunController,ReconciliationItemController,ImportBatchController,ImportSheetSnapshotController,ImportRowController,AuditLogController,UserController,BranchController,BranchManagerController,BranchHandoverController,RoleController,NotificationController};
+use App\Http\Controllers\Api\V1\{HealthController,AuthController,MemberController,MemberLifecycleController,DisbursementController,DisbursementWorkflowController,ApprovalController,TreasuryPostingController,TreasuryTransactionController,MonthlyPeriodController,PeriodWorkflowController,ReconciliationRunController,ReconciliationItemController,ImportBatchController,ImportSheetSnapshotController,ImportRowController,AuditLogController,UserController,BranchController,BranchManagerController,BranchHandoverController,RoleController,NotificationController,CollectionJournalController,DailyRegisterController};
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
@@ -29,6 +29,15 @@ Route::prefix('v1')->group(function () {
         Route::post('/branches/{branch}/handovers/{handover}/dispute', [BranchHandoverController::class, 'dispute']);
         Route::post('/branches/{branch}/handovers/{handover}/approve', [BranchHandoverController::class, 'approve']);
         Route::apiResource('members', MemberController::class);
+        Route::get('/collection-journal', [CollectionJournalController::class, 'index']);
+        Route::post('/collection-journal', [CollectionJournalController::class, 'store']);
+        Route::post('/collection-journal/{entry}/verify', [CollectionJournalController::class, 'verify']);
+        Route::post('/collection-journal/{entry}/reject', [CollectionJournalController::class, 'reject']);
+        Route::get('/registers', [DailyRegisterController::class, 'index']);
+        Route::get('/registers/{register}', [DailyRegisterController::class, 'show']);
+        Route::post('/registers/{register}/count', [DailyRegisterController::class, 'count']);
+        Route::post('/registers/{register}/variance/resolve', [DailyRegisterController::class, 'resolveVariance']);
+        Route::post('/registers/{register}/lock', [DailyRegisterController::class, 'lock']);
         Route::patch('/members/{member}/verify', [MemberLifecycleController::class, 'verify']);
         Route::patch('/members/{member}/activate', [MemberLifecycleController::class, 'activate']);
         Route::patch('/members/{member}/suspend', [MemberLifecycleController::class, 'suspend']);

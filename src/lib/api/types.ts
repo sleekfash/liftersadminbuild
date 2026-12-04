@@ -257,6 +257,61 @@ export interface DailyRegister {
   lockedAt?: string | null;
 }
 
+export type CollectionEntryType = "SAVINGS" | "LOAN_REPAYMENT" | "ADJUSTMENT" | "MONITORING_CASH";
+export type CollectionEntryStatus = "SUBMITTED" | "VERIFIED" | "REJECTED";
+
+export interface CollectionJournalAuditEntry {
+  id: number;
+  event: string;
+  summary: string;
+  actorId?: number;
+  actorName?: string;
+  at: string;
+}
+
+export interface CollectionJournalEntry {
+  id: number;
+  branchId: number;
+  branchName: string;
+  collectionDate: string;
+  type: CollectionEntryType;
+  status: CollectionEntryStatus;
+  amount: number;
+  memberId?: number | null;
+  memberName?: string | null;
+  memberUmid?: string | null;
+  reference?: string | null;
+  description: string;
+  createdBy: number;
+  creatorName: string;
+  submittedAt: string;
+  verifiedBy?: number | null;
+  verifierName?: string | null;
+  verifiedAt?: string | null;
+  decisionReason?: string | null;
+  auditTrail: CollectionJournalAuditEntry[];
+}
+
+export interface CreateCollectionJournalInput {
+  collectionDate: string;
+  type: CollectionEntryType;
+  amount: number;
+  memberId?: number | null;
+  reference?: string;
+  description: string;
+}
+
+export interface CollectionJournalFilters {
+  branchId?: number;
+  date?: string;
+  type?: CollectionEntryType;
+  status?: CollectionEntryStatus;
+}
+
+export interface CollectionJournalDecisionInput {
+  reason?: string;
+}
+
 export interface SaveRegisterCountInput {
   registerId: number;
   denominations: CashDenominations;
