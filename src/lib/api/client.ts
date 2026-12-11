@@ -1,8 +1,9 @@
 import { acknowledgeError, approveError, disputeError, openHandoverError, signNotesError, transferBlockError } from "../handover-workflow";
-import { mockAcknowledgeHandover, mockApproveHandover, mockDisputeHandover, mockGetHandover, mockListHandovers, mockListManagerCandidates, mockOpenHandover, mockPostBranchManager, mockSignOutgoingHandover, mockListNotifications, mockMarkNotificationRead, mockGetDailyRegister, mockGetDisbursement, mockLockRegister, mockResolveVariance, mockReviewDisbursement, mockAdminData, mockCreateBranch, mockCreateDisbursement, mockCreateImport, mockCreatePeriod, mockCreateUser, mockDashboard, mockGetDailyRegisters as mockListDailyRegisters, mockListDisbursements, mockListImports, mockListMembers, mockListPeriods, mockListTreasury, mockLogin, mockSaveRegisterCount, mockSubmitDisbursement, mockTransitionDisbursement } from "./mock";
+import { mockAcknowledgeHandover, mockApproveHandover, mockDisputeHandover, mockGetHandover, mockListHandovers, mockListManagerCandidates, mockOpenHandover, mockPostBranchManager, mockSignOutgoingHandover, mockListNotifications, mockMarkNotificationRead, mockGetDailyRegister, mockGetDisbursement, mockLockRegister, mockResolveVariance, mockReviewDisbursement, mockAdminData, mockCreateBranch, mockCreateDisbursement, mockCreateImport, mockCreatePeriod, mockCreateUser, mockDashboard, mockGetDailyRegisters as mockListDailyRegisters, mockListDisbursements, mockListImports, mockListMembers, mockListPeriods, mockListTreasury, mockLogin, mockSaveRegisterCount, mockSubmitDisbursement, mockTransitionDisbursement, mockListCollectionJournal, mockSubmitCollectionJournalEntry, mockVerifyCollectionJournalEntry, mockRejectCollectionJournalEntry } from "./mock";
 import { branchReviewError, validateBranchReview, transitions } from "../disbursement-workflow";
 import { canResolveVariance, lockRegisterError, resolveVarianceError, validateVarianceResolution } from "../register-workflow";
-import type { BranchReviewInput, ReviewStamp, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, DailyRegister, DashboardData, Disbursement, DisbursementAction, HandoverAuditEntry, HandoverSnapshot, ImportBatch, InAppNotification, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User } from "./types";
+import { canCreateCollectionEntry, canViewAllCollectionBranches, canViewCollectionBranch, canViewCollectionJournal, reviewCollectionEntryError, validateCollectionEntry, validateCollectionRejection } from "../collection-journal-workflow";
+import type { BranchReviewInput, CollectionJournalDecisionInput, CollectionJournalEntry, CollectionJournalFilters, CreateCollectionJournalInput, ReviewStamp, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, DailyRegister, DashboardData, Disbursement, DisbursementAction, HandoverAuditEntry, HandoverSnapshot, ImportBatch, InAppNotification, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User } from "./types";
 
 const TOKEN_KEY = "lifters-touch-token";
 const USER_KEY = "lifters-touch-user";
@@ -262,6 +263,84 @@ export async function reviewDisbursement(id: number, input: BranchReviewInput): 
   if (error) throw new Error(error);
   if (isMock) return mockReviewDisbursement(id, input, actor);
   return mapDisbursement(await request<Record<string, unknown>>("POST", `/disbursements/${id}/${input.decision === "approve" ? "approve/branch" : "reject/branch"}`, input.decision === "approve" ? { remarks: input.remarks ?? "" } : { category: input.category, reason: input.reason?.trim() }));
+}
+
+const mapCollectionJournalEntry = (raw: Record<string, unknown>): CollectionJournalEntry => {
+  const member = raw.member as Record<string, unknown> | undefined;
+  const branch = raw.branch as Record<string, unknown> | undefined;
+  const creator = raw.creator as Record<string, unknown> | undefined;
+  const verifier = raw.verifier as Record<string, unknown> | undefined;
+  const audit = (raw.auditTrail ?? raw.audit_trail ?? []) as Array<Record<string, unknown>>;
+  return {
+    id: Number(raw.id),
+    branchId: Number(raw.branchId ?? raw.branch_id ?? branch?.id ?? 0),
+    branchName: String(raw.branchName ?? branch?.name ?? ""),
+    collectionDate: String(raw.collectionDate ?? raw.collection_date ?? ""),
+    type: String(raw.type ?? "SAVINGS").toUpperCase() as CollectionJournalEntry["type"],
+    status: String(raw.status ?? "SUBMITTED").toUpperCase() as CollectionJournalEntry["status"],
+    amount: Number(raw.amount ?? 0),
+    memberId: Number(raw.memberId ?? raw.member_id ?? member?.id ?? 0) || null,
+    memberName: String(raw.memberName ?? member?.name ?? "") || null,
+    memberUmid: String(raw.memberUmid ?? member?.umid ?? "") || null,
+    reference: String(raw.reference ?? "") || null,
+    description: String(raw.description ?? ""),
+    createdBy: Number(raw.createdBy ?? raw.created_by ?? creator?.id ?? 0),
+    creatorName: String(raw.creatorName ?? creator?.name ?? "Unknown officer"),
+    submittedAt: String(raw.submittedAt ?? raw.submitted_at ?? ""),
+    verifiedBy: Number(raw.verifiedBy ?? raw.verified_by ?? verifier?.id ?? 0) || undefined,
+    verifierName: String(raw.verifierName ?? verifier?.name ?? "") || undefined,
+    verifiedAt: String(raw.verifiedAt ?? raw.verified_at ?? "") || undefined,
+    decisionReason: String(raw.decisionReason ?? raw.decision_reason ?? "") || null,
+    auditTrail: audit.map((entry) => ({
+      id: Number(entry.id ?? 0),
+      event: String(entry.event ?? entry.event_type ?? "COLLECTION_JOURNAL"),
+      summary: String(entry.summary ?? ""),
+      actorId: Number(entry.actorId ?? entry.actor_id ?? 0) || undefined,
+      actorName: String(entry.actorName ?? entry.actor_name ?? "") || undefined,
+      at: String(entry.at ?? entry.created_at ?? ""),
+    })),
+  };
+};
+
+export async function listCollectionJournal(user: User, filters: CollectionJournalFilters = {}): Promise<CollectionJournalEntry[]> {
+  if (!canViewCollectionJournal(user)) throw new Error("You do not have permission to view the collection journal.");
+  if (filters.branchId !== undefined && !canViewCollectionBranch(user, filters.branchId)) throw new Error("You may only view journal entries for your own branch.");
+  const branchId = filters.branchId ?? (canViewAllCollectionBranches(user) ? undefined : user.branch?.id);
+  if (branchId === undefined && !canViewAllCollectionBranches(user)) throw new Error("A branch assignment is required to view the journal.");
+  const scopedFilters = { ...filters, branchId };
+  if (isMock) return mockListCollectionJournal(user, scopedFilters);
+  return unwrapList(await request<unknown>("GET", "/collection-journal", undefined, { branch_id: branchId, date: filters.date, type: filters.type, status: filters.status })).map(mapCollectionJournalEntry);
+}
+
+export async function createCollectionJournalEntry(user: User, input: CreateCollectionJournalInput): Promise<CollectionJournalEntry> {
+  if (!canCreateCollectionEntry(user)) throw new Error("Only an assigned branch Credit Officer may submit collection entries.");
+  const error = validateCollectionEntry(input);
+  if (error) throw new Error(error);
+  if (isMock) return mockSubmitCollectionJournalEntry(user, input);
+  const raw = await request<Record<string, unknown>>("POST", "/collection-journal", {
+    collection_date: input.collectionDate,
+    type: input.type,
+    amount: input.amount,
+    member_id: input.memberId ?? null,
+    reference: input.reference?.trim() || null,
+    description: input.description.trim(),
+  });
+  return mapCollectionJournalEntry(raw);
+}
+
+export async function verifyCollectionJournalEntry(user: User, entry: CollectionJournalEntry, input: CollectionJournalDecisionInput = {}): Promise<CollectionJournalEntry> {
+  const error = reviewCollectionEntryError(user, entry);
+  if (error) throw new Error(error);
+  if (Array.from((input.remarks ?? "").trim()).length > 1000) throw new Error("Verification remarks must be 1,000 characters or fewer.");
+  if (isMock) return mockVerifyCollectionJournalEntry(user, entry.id, input.remarks);
+  return mapCollectionJournalEntry(await request<Record<string, unknown>>("POST", `/collection-journal/${entry.id}/verify`, { remarks: input.remarks?.trim() || null }));
+}
+
+export async function rejectCollectionJournalEntry(user: User, entry: CollectionJournalEntry, reason: string): Promise<CollectionJournalEntry> {
+  const error = reviewCollectionEntryError(user, entry) ?? validateCollectionRejection(reason);
+  if (error) throw new Error(error);
+  if (isMock) return mockRejectCollectionJournalEntry(user, entry.id, reason);
+  return mapCollectionJournalEntry(await request<Record<string, unknown>>("POST", `/collection-journal/${entry.id}/reject`, { reason: reason.trim() }));
 }
 
 // ---- Daily branch cash register & till reconciliation ----

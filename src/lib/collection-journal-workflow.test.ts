@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreateCollectionEntry, canReviewCollectionEntry, reviewCollectionEntryError, validateCollectionEntry, validateCollectionRejection, verifiedRegisterReturns } from "./collection-journal-workflow";
+import { canCreateCollectionEntry, canReviewCollectionEntry, canViewCollectionBranch, canViewCollectionJournal, reviewCollectionEntryError, validateCollectionEntry, validateCollectionRejection, verifiedCollectionTotals, verifiedRegisterReturns } from "./collection-journal-workflow";
 import type { CollectionJournalEntry, User } from "./api/types";
 
 const officer: User = { id: 8, name: "Officer", email: "officer@example.test", roles: ["CREDIT_OFFICER"], branch: { id: 4, name: "Sango", code: "SGO", address: "" } };
@@ -10,6 +10,13 @@ describe("collection journal access and validation", () => {
   it("allows a branch Credit Officer to submit entries but not an unassigned officer", () => {
     expect(canCreateCollectionEntry(officer)).toBe(true);
     expect(canCreateCollectionEntry({ ...officer, branch: null })).toBe(false);
+  });
+
+  it("keeps journal visibility branch-scoped except for designated cross-branch roles", () => {
+    expect(canViewCollectionJournal(officer)).toBe(true);
+    expect(canViewCollectionBranch(officer, 5)).toBe(false);
+    expect(canViewCollectionBranch({ ...officer, roles: ["AUDITOR"], branch: null }, 5)).toBe(true);
+    expect(canViewCollectionJournal({ ...officer, roles: ["AUDITOR"], branch: null })).toBe(true);
   });
 
   it("allows only a same-branch manager to review branch entries", () => {
@@ -44,5 +51,11 @@ describe("verified register aggregation", () => {
       entry({ id: 6, type: "SAVINGS", status: "VERIFIED", branchId: 5, amount: 8_000 }),
     ];
     expect(verifiedRegisterReturns(records, 4, "2026-11-20")).toEqual({ collections: 50_000, monitoringCash: 7_000 });
+    expect(verifiedCollectionTotals(records)).toEqual({ collections: 58_000, monitoringCash: 7_000 });
+  });
+
+  it("rejects collection dates after today", () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    expect(validateCollectionEntry({ collectionDate: tomorrow, type: "SAVINGS", amount: 100, memberId: 1, description: "Daily deposit" })).toContain("cannot be in the future");
   });
 });

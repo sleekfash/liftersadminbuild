@@ -309,6 +309,7 @@ export interface CollectionJournalFilters {
 }
 
 export interface CollectionJournalDecisionInput {
+  remarks?: string;
   reason?: string;
 }
 

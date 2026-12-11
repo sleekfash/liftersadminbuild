@@ -1,7 +1,8 @@
 import { branchReviewError, validateBranchReview } from "../disbursement-workflow";
 import { canCountRegister, emptyCount, expectedVaultCash, lockRegisterError, resolveVarianceError, totalPhysicalCash, validateVarianceResolution } from "../register-workflow";
+import { canCreateCollectionEntry, canViewAllCollectionBranches, canViewCollectionBranch, canViewCollectionJournal, reviewCollectionEntryError, validateCollectionEntry, validateCollectionRejection, verifiedRegisterReturns } from "../collection-journal-workflow";
 import { acknowledgeError, approveError, disputeError, isAdminActor, isParty, openHandoverError, signNotesError, transferBlockError } from "../handover-workflow";
-import type { BranchReviewInput, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, DailyRegister, DashboardData, Disbursement, HandoverAuditEntry, HandoverSnapshot, ImportBatch, InAppNotification, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User, VarianceCategory } from "./types";
+import type { BranchReviewInput, AdminData, AdminUser, Branch, BranchHandover, BranchManagerAssignment, CashDenominations, CollectionJournalEntry, CollectionJournalFilters, CreateCollectionJournalInput, DailyRegister, DashboardData, Disbursement, HandoverAuditEntry, HandoverSnapshot, ImportBatch, InAppNotification, LoginResponse, Member, MonthlyPeriod, OpenHandoverInput, PostBranchManagerInput, RegisterStatus, ResolveVarianceInput, RoleCode, SaveRegisterCountInput, TreasuryTransaction, User, VarianceCategory } from "./types";
 
 const branches: Branch[] = [
   { id: 3, name: "Head Office", code: "HQ", address: "Head Office" },
@@ -22,6 +23,12 @@ const users: Array<User & { password: string }> = [
   { id: 6, name: "Emeka Obi", email: "manager.itori@example.com", roles: ["BRANCH_MANAGER"], branch: branches[4], password: "password" },
   { id: 7, name: "Ngozi Ade", email: "manager.ibadan@example.com", roles: ["BRANCH_MANAGER"], branch: branches[2], password: "password" },
   { id: 8, name: "Bisi Adebayo", email: "manager.owode@example.com", roles: ["BRANCH_MANAGER"], branch: branches[6], password: "password" },
+  { id: 9, name: "Kola Akinyemi", email: "manager.sango@example.com", roles: ["BRANCH_MANAGER"], branch: branches[3], password: "password" },
+  { id: 10, name: "Mariam Balogun", email: "officer.sango@example.com", roles: ["CREDIT_OFFICER"], branch: branches[3], password: "password" },
+  { id: 11, name: "Ola Adebisi", email: "officer.itori@example.com", roles: ["CREDIT_OFFICER"], branch: branches[4], password: "password" },
+  { id: 12, name: "Efe Okon", email: "officer.ikotun@example.com", roles: ["CREDIT_OFFICER"], branch: branches[5], password: "password" },
+  { id: 13, name: "Sola Adeyemi", email: "officer.owode@example.com", roles: ["CREDIT_OFFICER"], branch: branches[6], password: "password" },
+  { id: 14, name: "Tola Akinola", email: "manager.ikotun@example.com", roles: ["BRANCH_MANAGER"], branch: branches[5], password: "password" },
 ];
 
 const members: Member[] = [
@@ -31,6 +38,10 @@ const members: Member[] = [
   { id: 4, name: "Daniel Uche", memberNumber: "LT-23980", status: "PENDING", branchId: 1 },
   { id: 5, name: "Sarah Yusuf", memberNumber: "LT-23884", status: "ACTIVE", branchId: 2 },
   { id: 6, name: "Ibrahim Musa", memberNumber: "LT-23902", status: "SUSPENDED", branchId: 2 },
+  { id: 7, name: "Mariam Ojo", memberNumber: "LT-24044", status: "ACTIVE", branchId: 4 },
+  { id: 8, name: "Ayo Bello", memberNumber: "LT-24045", status: "ACTIVE", branchId: 5 },
+  { id: 9, name: "Imaobong James", memberNumber: "LT-24046", status: "ACTIVE", branchId: 6 },
+  { id: 10, name: "Seyi Oladipo", memberNumber: "LT-24047", status: "ACTIVE", branchId: 7 },
 ];
 
 const disbursements: Disbursement[] = [
@@ -94,7 +105,7 @@ export const mockListDisbursements = async (user: User): Promise<Disbursement[]>
 export const mockListTreasury = async (user: User): Promise<TreasuryTransaction[]> => { await delay(); return user.branch ? treasury.filter((item) => item.disbursementId === undefined || disbursements.find((d) => d.id === item.disbursementId)?.branchId === user.branch?.id) : treasury; };
 export const mockListPeriods = async (): Promise<MonthlyPeriod[]> => { await delay(); return periods; };
 export const mockListImports = async (user: User): Promise<ImportBatch[]> => { await delay(); return visible(imports, user); };
-export const mockAdminData = async (): Promise<AdminData> => { await delay(); return { branches: [...branches], users: users.map(toUser).map((user) => ({ ...user, isActive: true })), roles: [{ id: 1, name: "Super Admin", code: "SUPER_ADMIN", description: "Full agency administration" }, { id: 2, name: "Sub Admin", code: "SUB_ADMIN", description: "Operational administration" }, { id: 3, name: "Finance Officer", code: "FINANCE_OFFICER", description: "Finance and treasury workflows" }, { id: 4, name: "Branch Manager", code: "BRANCH_MANAGER", description: "Branch operations" }, { id: 5, name: "Auditor", code: "AUDITOR", description: "Read-only assurance" }], auditLogs: [{ id: 1, eventType: "CREATE", summary: "August import batch created", actorId: 2, createdAt: "12 minutes ago" }, { id: 2, eventType: "ASSIGNMENT", summary: "Lagos Central manager posted", actorId: 1, createdAt: "Yesterday" }] }; };
+export const mockAdminData = async (): Promise<AdminData> => { await delay(); return { branches: [...branches], users: users.map(toUser).map((user) => ({ ...user, isActive: true })), roles: [{ id: 1, name: "Super Admin", code: "SUPER_ADMIN", description: "Full agency administration" }, { id: 2, name: "Sub Admin", code: "SUB_ADMIN", description: "Operational administration" }, { id: 3, name: "Finance Officer", code: "FINANCE_OFFICER", description: "Finance and treasury workflows" }, { id: 4, name: "Branch Manager", code: "BRANCH_MANAGER", description: "Branch operations" }, { id: 5, name: "Auditor", code: "AUDITOR", description: "Read-only assurance" }, { id: 6, name: "Credit Officer", code: "CREDIT_OFFICER", description: "Branch collections and repayments" }], auditLogs: [{ id: 1, eventType: "CREATE", summary: "August import batch created", actorId: 2, createdAt: "12 minutes ago" }, { id: 2, eventType: "ASSIGNMENT", summary: "Lagos Central manager posted", actorId: 1, createdAt: "Yesterday" }] }; };
 export const mockCreateBranch = async (data: Omit<Branch, "id">): Promise<Branch> => { await delay(); const branch = { ...data, id: Math.max(...branches.map((b) => b.id)) + 1 }; branches.push(branch); return branch; };
 export const mockCreateUser = async (data: { name: string; email: string; password: string; branchId: number | null; role: RoleCode }): Promise<AdminUser> => { await delay(); const branch = branches.find((item) => item.id === data.branchId) ?? null; const user: AdminUser = { id: Math.max(...users.map((u) => u.id)) + 1, name: data.name, email: data.email, roles: [data.role], branch, isActive: true }; users.push({ ...user, password: data.password }); return user; };
 export const mockCreatePeriod = async (data: Omit<MonthlyPeriod, "id" | "status">): Promise<MonthlyPeriod> => { await delay(); const period = { ...data, id: periods.length + 1, status: "OPEN" as const }; periods.unshift(period); return period; };
@@ -131,6 +142,97 @@ export const mockReviewDisbursement = async (id: number, input: BranchReviewInpu
   return enrichDisbursement(item);
 };
 
+const copyCollectionEntry = (entry: CollectionJournalEntry): CollectionJournalEntry => ({ ...entry, auditTrail: entry.auditTrail.map((event) => ({ ...event })) });
+const findVisibleCollectionEntry = (user: User, id: number) => {
+  const entry = collectionJournalEntries.find((candidate) => candidate.id === id);
+  if (!entry || !canViewCollectionBranch(user, entry.branchId)) throw new Error("Collection journal entry not found.");
+  return entry;
+};
+
+export const mockListCollectionJournal = async (user: User, filters: CollectionJournalFilters = {}): Promise<CollectionJournalEntry[]> => {
+  await delay();
+  if (!canViewCollectionJournal(user)) throw new Error("You do not have permission to view the collection journal.");
+  if (filters.branchId !== undefined && !canViewCollectionBranch(user, filters.branchId)) throw new Error("You may only view journal entries for your own branch.");
+  const branchId = filters.branchId ?? (canViewAllCollectionBranches(user) ? undefined : user.branch?.id);
+  if (branchId === undefined && !canViewAllCollectionBranches(user)) throw new Error("A branch assignment is required to view the journal.");
+  return collectionJournalEntries.filter((entry) =>
+    (branchId === undefined || entry.branchId === branchId)
+    && (!filters.date || entry.collectionDate === filters.date)
+    && (!filters.type || entry.type === filters.type)
+    && (!filters.status || entry.status === filters.status),
+  ).map(copyCollectionEntry);
+};
+
+export const mockSubmitCollectionJournalEntry = async (user: User, input: CreateCollectionJournalInput): Promise<CollectionJournalEntry> => {
+  await delay();
+  if (!canCreateCollectionEntry(user)) throw new Error("Only an assigned branch Credit Officer may submit collection entries.");
+  const validationError = validateCollectionEntry(input);
+  if (validationError) throw new Error(validationError);
+  const branch = branches.find((candidate) => candidate.id === user.branch?.id);
+  if (!branch) throw new Error("A valid branch assignment is required.");
+  const member = input.memberId ? members.find((candidate) => candidate.id === input.memberId) : undefined;
+  if (input.memberId && (!member || member.branchId !== branch.id)) throw new Error("Choose a member from your own branch.");
+  if ((input.type === "SAVINGS" || input.type === "LOAN_REPAYMENT") && !member) throw new Error("Select a member for savings and loan repayment entries.");
+  const submittedAt = new Date().toISOString();
+  const entry: CollectionJournalEntry = {
+    id: nextCollectionEntryId++,
+    branchId: branch.id,
+    branchName: branch.name,
+    collectionDate: input.collectionDate,
+    type: input.type,
+    status: "SUBMITTED",
+    amount: input.amount,
+    memberId: member?.id ?? null,
+    memberName: member?.name,
+    memberUmid: member?.memberNumber,
+    reference: input.reference?.trim() || null,
+    description: input.description.trim(),
+    createdBy: user.id,
+    creatorName: user.name,
+    submittedAt,
+    auditTrail: [{ id: nextJournalAuditId++, event: "COLLECTION_JOURNAL", summary: "Collection entry submitted for verification.", actorId: user.id, actorName: user.name, at: submittedAt }],
+  };
+  collectionJournalEntries.unshift(entry);
+  const registerExists = dailyRegisters.some((register) => register.branchId === branch.id && register.registerDate === input.collectionDate);
+  if (!registerExists) {
+    const previous = dailyRegisters.filter((register) => register.branchId === branch.id && register.registerDate < input.collectionDate).sort((a, b) => b.registerDate.localeCompare(a.registerDate))[0];
+    const previousTotals = previous ? verifiedRegisterReturns(collectionJournalEntries, branch.id, previous.registerDate) : { collections: 0, monitoringCash: 0 };
+    const opening = previous ? previous.cashBookOpening + previousTotals.collections - previous.totalDisbursements : 0;
+    const id = Math.max(0, ...dailyRegisters.map((register) => register.id)) + 1;
+    dailyRegisters.push(baseRegister(id, branch.id, input.collectionDate, "OPEN", opening, 0, 0, 0));
+  }
+  return copyCollectionEntry(entry);
+};
+
+export const mockVerifyCollectionJournalEntry = async (user: User, id: number, remarks?: string): Promise<CollectionJournalEntry> => {
+  await delay();
+  const entry = findVisibleCollectionEntry(user, id);
+  const error = reviewCollectionEntryError(user, entry);
+  const noteLength = Array.from((remarks ?? "").trim()).length;
+  if (error) throw new Error(error);
+  if (noteLength > 1000) throw new Error("Verification remarks must be 1,000 characters or fewer.");
+  const at = new Date().toISOString();
+  entry.status = "VERIFIED";
+  entry.verifiedBy = user.id;
+  entry.verifierName = user.name;
+  entry.verifiedAt = at;
+  entry.decisionReason = remarks?.trim() || null;
+  entry.auditTrail.unshift({ id: nextJournalAuditId++, event: "COLLECTION_JOURNAL", summary: remarks?.trim() ? `Collection entry verified: ${remarks.trim()}` : "Collection entry verified.", actorId: user.id, actorName: user.name, at });
+  return copyCollectionEntry(entry);
+};
+
+export const mockRejectCollectionJournalEntry = async (user: User, id: number, reason: string): Promise<CollectionJournalEntry> => {
+  await delay();
+  const entry = findVisibleCollectionEntry(user, id);
+  const error = reviewCollectionEntryError(user, entry) ?? validateCollectionRejection(reason);
+  if (error) throw new Error(error);
+  const at = new Date().toISOString();
+  entry.status = "REJECTED";
+  entry.decisionReason = reason.trim();
+  entry.auditTrail.unshift({ id: nextJournalAuditId++, event: "COLLECTION_JOURNAL", summary: `Collection entry rejected: ${reason.trim()}`, actorId: user.id, actorName: user.name, at });
+  return copyCollectionEntry(entry);
+};
+
 // ---- Daily branch cash register & till reconciliation (workbook columns M–Q) ----
 const isoDate = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
 const branchName = (branchId: number) => branches.find((branch) => branch.id === branchId)?.name ?? `Branch ${branchId}`;
@@ -148,24 +250,66 @@ const dailyRegisters: DailyRegister[] = [
   baseRegister(6, 4, isoDate(-1), "LOCKED", 120_000, 210_000, 90_000, 30_000, { physicalCashCounted: 210_000, closedBy: "Adaeze Nwosu", closedAt: `${isoDate(-1)}T17:40:00Z`, lockedAt: `${isoDate(-1)}T17:45:00Z` }),
 ];
 
+const journalSeedRows: Array<{ id: number; branchId: number; date: string; type: CollectionJournalEntry["type"]; status: CollectionJournalEntry["status"]; amount: number; memberId: number | null; creatorId: number; verifierId?: number; description: string }> = [
+  { id: 1, branchId: 4, date: isoDate(), type: "SAVINGS", status: "VERIFIED", amount: 180_000, memberId: 7, creatorId: 10, verifierId: 9, description: "Verified daily savings return" },
+  { id: 2, branchId: 4, date: isoDate(), type: "LOAN_REPAYMENT", status: "VERIFIED", amount: 40_000, memberId: 7, creatorId: 10, verifierId: 9, description: "Verified weekly loan repayment" },
+  { id: 3, branchId: 4, date: isoDate(), type: "MONITORING_CASH", status: "VERIFIED", amount: 30_000, memberId: null, creatorId: 10, verifierId: 9, description: "Verified monitoring cash held separately" },
+  { id: 4, branchId: 4, date: isoDate(), type: "ADJUSTMENT", status: "VERIFIED", amount: 5_000, memberId: null, creatorId: 10, verifierId: 9, description: "Verified adjustment retained for audit" },
+  { id: 5, branchId: 4, date: isoDate(), type: "SAVINGS", status: "SUBMITTED", amount: 7_500, memberId: 7, creatorId: 10, description: "Awaiting manager verification" },
+  { id: 6, branchId: 5, date: isoDate(), type: "SAVINGS", status: "VERIFIED", amount: 160_000, memberId: 8, creatorId: 11, verifierId: 6, description: "Verified daily savings return" },
+  { id: 7, branchId: 5, date: isoDate(), type: "MONITORING_CASH", status: "VERIFIED", amount: 25_000, memberId: null, creatorId: 11, verifierId: 6, description: "Verified monitoring cash held separately" },
+  { id: 8, branchId: 6, date: isoDate(), type: "SAVINGS", status: "VERIFIED", amount: 300_000, memberId: 9, creatorId: 12, verifierId: 14, description: "Verified daily savings return" },
+  { id: 9, branchId: 6, date: isoDate(), type: "MONITORING_CASH", status: "VERIFIED", amount: 50_000, memberId: null, creatorId: 12, verifierId: 14, description: "Verified monitoring cash held separately" },
+  { id: 10, branchId: 7, date: isoDate(), type: "SAVINGS", status: "VERIFIED", amount: 180_000, memberId: 10, creatorId: 13, verifierId: 8, description: "Verified daily savings return" },
+  { id: 11, branchId: 7, date: isoDate(), type: "MONITORING_CASH", status: "VERIFIED", amount: 40_000, memberId: null, creatorId: 13, verifierId: 8, description: "Verified monitoring cash held separately" },
+  { id: 12, branchId: 6, date: isoDate(-1), type: "SAVINGS", status: "VERIFIED", amount: 140_000, memberId: 9, creatorId: 12, verifierId: 14, description: "Previous day verified savings return" },
+  { id: 13, branchId: 6, date: isoDate(-1), type: "MONITORING_CASH", status: "VERIFIED", amount: 45_000, memberId: null, creatorId: 12, verifierId: 14, description: "Previous day verified monitoring cash" },
+  { id: 14, branchId: 4, date: isoDate(-1), type: "SAVINGS", status: "VERIFIED", amount: 210_000, memberId: 7, creatorId: 10, verifierId: 9, description: "Previous day verified savings return" },
+  { id: 15, branchId: 4, date: isoDate(-1), type: "MONITORING_CASH", status: "VERIFIED", amount: 30_000, memberId: null, creatorId: 10, verifierId: 9, description: "Previous day verified monitoring cash" },
+];
+let nextJournalAuditId = 200;
+const collectionJournalEntries: CollectionJournalEntry[] = journalSeedRows.map((row) => {
+  const branch = branches.find((candidate) => candidate.id === row.branchId);
+  const creator = users.find((candidate) => candidate.id === row.creatorId);
+  const member = members.find((candidate) => candidate.id === row.memberId);
+  const verifier = row.verifierId === undefined ? undefined : users.find((candidate) => candidate.id === row.verifierId);
+  const submittedAt = `${row.date}T09:00:00.000Z`;
+  const auditTrail: CollectionJournalEntry["auditTrail"] = [{ id: nextJournalAuditId++, event: "COLLECTION_JOURNAL", summary: `Entry submitted: ${row.type.replaceAll("_", " ").toLowerCase()}.`, actorId: row.creatorId, actorName: creator?.name, at: submittedAt }];
+  if (row.status === "VERIFIED") auditTrail.unshift({ id: nextJournalAuditId++, event: "COLLECTION_JOURNAL", summary: "Collection entry verified.", actorId: row.verifierId, actorName: verifier?.name, at: `${row.date}T11:00:00.000Z` });
+  return { id: row.id, branchId: row.branchId, branchName: branch?.name ?? "Branch", collectionDate: row.date, type: row.type, status: row.status, amount: row.amount, memberId: row.memberId, memberName: member?.name, memberUmid: member?.memberNumber, reference: `RCPT-${String(row.id).padStart(4, "0")}`, description: row.description, createdBy: row.creatorId, creatorName: creator?.name ?? "Officer", submittedAt, verifiedBy: row.verifierId, verifierName: verifier?.name, verifiedAt: verifier ? `${row.date}T11:00:00.000Z` : undefined, auditTrail };
+});
+let nextCollectionEntryId = Math.max(0, ...collectionJournalEntries.map((entry) => entry.id)) + 1;
+
+const registerWithJournalReturns = (register: DailyRegister): DailyRegister => {
+  const totals = verifiedRegisterReturns(collectionJournalEntries, register.branchId, register.registerDate);
+  const expected = register.cashBookOpening + totals.collections - register.totalDisbursements - totals.monitoringCash;
+  const variance = expected - register.physicalCashCounted;
+  const countedStatus = register.status === "BALANCED" || register.status === "VARIANCE_FLAGGED";
+  return { ...register, totalCollections: totals.collections, monitoringCash: totals.monitoringCash, expectedPhysicalCash: expected, variance, status: countedStatus ? (variance === 0 ? "BALANCED" : "VARIANCE_FLAGGED") : register.status };
+};
+
 const registerDate = (item: DailyRegister) => item.registerDate;
 export const mockGetDailyRegisters = async (user: User, branchId?: number, date?: string): Promise<DailyRegister[]> => {
   await delay();
   const branchVisible = user.branch ? dailyRegisters.filter((item) => item.branchId === user.branch?.id) : dailyRegisters;
-  return branchVisible.filter((item) => (!branchId || item.branchId === branchId) && (!date || registerDate(item) === date)).map((item) => ({ ...item, denominations: item.denominations ? { ...item.denominations } : null }));
+  return branchVisible.filter((item) => (!branchId || item.branchId === branchId) && (!date || registerDate(item) === date)).map((item) => { const current = registerWithJournalReturns(item); return { ...current, denominations: current.denominations ? { ...current.denominations } : null }; });
 };
 export const mockGetDailyRegister = async (id: number, user?: User): Promise<DailyRegister> => {
   await delay();
   const item = dailyRegisters.find((candidate) => candidate.id === id);
   if (!item || (user?.branch && item.branchId !== user.branch.id)) throw new Error("Daily register not found.");
-  return { ...item, denominations: item.denominations ? { ...item.denominations } : null };
+  const current = registerWithJournalReturns(item);
+  return { ...current, denominations: current.denominations ? { ...current.denominations } : null };
 };
 export const mockSaveRegisterCount = async (user: User, input: SaveRegisterCountInput): Promise<DailyRegister> => {
   await delay();
   const item = dailyRegisters.find((candidate) => candidate.id === input.registerId);
   if (!item) throw new Error("Daily register not found.");
-  if (item.status === "LOCKED") throw new Error("This register is locked and can no longer be counted.");
-  if (!canCountRegister(user, item)) throw new Error("Only this branch's manager, finance officer, or an administrator may record the till count.");
+  const current = registerWithJournalReturns(item);
+  if (current.status === "LOCKED") throw new Error("This register is locked and can no longer be counted.");
+  if (!canCountRegister(user, current)) throw new Error("Only this branch's manager, finance officer, or an administrator may record the till count.");
+  item.totalCollections = current.totalCollections;
+  item.monitoringCash = current.monitoringCash;
   const counted = totalPhysicalCash(input.denominations);
   const variance = expectedVaultCash(item) - counted;
   item.physicalCashCounted = counted;
@@ -179,26 +323,28 @@ export const mockResolveVariance = async (user: User, input: ResolveVarianceInpu
   await delay();
   const item = dailyRegisters.find((candidate) => candidate.id === input.registerId);
   if (!item) throw new Error("Daily register not found.");
-  const error = resolveVarianceError(user, item) ?? validateVarianceResolution(input);
+  const current = registerWithJournalReturns(item);
+  const error = resolveVarianceError(user, current) ?? validateVarianceResolution(input);
   if (error) throw new Error(error);
   item.varianceCategory = input.category as VarianceCategory;
   item.varianceReason = input.reason.trim();
   item.varianceApprovedBy = user.name;
   item.status = "VARIANCE_APPROVED";
-  return { ...item };
+  return registerWithJournalReturns(item);
 };
 export const mockLockRegister = async (user: User, id: number): Promise<DailyRegister> => {
   await delay();
   const item = dailyRegisters.find((candidate) => candidate.id === id);
   if (!item) throw new Error("Daily register not found.");
-  const error = lockRegisterError(user, item);
+  const current = registerWithJournalReturns(item);
+  const error = lockRegisterError(user, current);
   if (error) throw new Error(error);
   const now = new Date().toISOString();
   item.status = "LOCKED";
   item.closedBy = user.name;
   item.closedAt = now;
   item.lockedAt = now;
-  return { ...item };
+  return registerWithJournalReturns(item);
 };
 
 // ---- Branch-owned manager handover: claims → acceptance/dispute → approval → posting ----
