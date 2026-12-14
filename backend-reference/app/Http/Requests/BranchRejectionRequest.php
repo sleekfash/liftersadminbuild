@@ -11,12 +11,12 @@ class BranchRejectionRequest extends FormRequest
     {
         if (is_string($this->input('reason'))) $this->merge(['reason'=>trim($this->input('reason'))]);
     }
-    public static function validationRules(): array
+    public function rules(): array { return self::branchRejectionRules(); }
+    public static function branchRejectionRules(): array
     {
         return [
             'category'=>['required','string',Rule::in(['INCOMPLETE_DOCUMENTATION','MEMBER_ELIGIBILITY','AMOUNT_PURPOSE_MISMATCH','DUPLICATE_REQUEST','OTHER'])],
             'reason'=>['required','string','min:15','max:1000'],
         ];
     }
-    public function rules(): array { return self::validationRules(); }
 }

@@ -10,7 +10,7 @@ class ApprovalService
         return DB::transaction(function() use($r,$d,$a) {
             $r=DisbursementRequest::whereKey($r->id)->lockForUpdate()->firstOrFail();
             $this->assertBranchReviewer($r,$a);
-            $d=validator($d, BranchRejectionRequest::validationRules())->validate();
+            $d=validator($d, BranchRejectionRequest::branchRejectionRules())->validate();
             $r->update(['stage'=>DisbursementStage::REJECTED->value,'rejection_category'=>$d['category'],'rejected_reason'=>$d['reason']]);
             DisbursementStatusHistory::create(['disbursement_request_id'=>$r->id,'from_stage'=>DisbursementStage::SUBMITTED->value,'to_stage'=>DisbursementStage::REJECTED->value,'reason'=>$d['reason'],'changed_by'=>$a->id]);
             $this->auditService->record($a,AuditEventType::STATUS_CHANGE,'Disbursement rejected at branch review',$r,['category'=>$d['category'],'reason'=>$d['reason']]);
