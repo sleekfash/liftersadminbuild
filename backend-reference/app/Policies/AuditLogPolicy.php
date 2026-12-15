@@ -14,7 +14,7 @@ class AuditLogPolicy
     public function suspend(User $user,mixed $model): bool { return false; }
     public function reactivate(User $user,mixed $model): bool { return false; }
     public function terminate(User $user,mixed $model): bool { return false; }
-    public function submit(User $user,mixed $model): bool { return true; }
+    public function submit(User $user,mixed $model): bool { return false; // Audit entries are system-written and never submitted }
     public function branchApprove(User $user,mixed $model): bool { return $user->hasRole(RoleCode::BRANCH_MANAGER->value); }
     public function financeReview(User $user,mixed $model): bool { return $user->hasRole(RoleCode::FINANCE_OFFICER->value); }
     public function authorize(User $user,mixed $model): bool { return false; }
